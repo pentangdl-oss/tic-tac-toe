@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f6f1">
+  <meta name="description" content="Play Tic-Tac-Toe against the computer or share an iPad with a friend.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <title>Tic-Tac-Toe · 井字棋</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f6f1;
+      --ink: #242033;
+      --muted: #5d586a;
+      --purple: #5b36c2;
+      --orange: #b14323;
+      --line: #dfdbe5;
+      --tile: #fdfcfa;
+      font-family: "Avenir Next", Avenir, system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-block-size: 100vh;
+      min-block-size: 100svh;
+      display: grid;
+      place-items: center;
+      padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+               max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+      background: radial-gradient(#d9d4df 1px, transparent 1px) 0 0 / 20px 20px, var(--paper);
+      color: var(--ink);
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--purple);
+      outline-offset: 4px;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(28px, 6vw, 88px);
+      width: min(100%, 960px);
+    }
+
+    .controls { min-width: 0; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-size: .94rem;
+      font-weight: 700;
+    }
+
+    .brand-icon {
+      display: grid;
+      grid-template-columns: repeat(2, 8px);
+      grid-template-rows: repeat(2, 8px);
+      place-content: center;
+      gap: 4px;
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: var(--purple);
+      color: #fff;
+    }
+
+    .brand-icon i {
+      display: block;
+      background: currentColor;
+      border-radius: 2px;
+    }
+
+    .brand-icon i:nth-child(2),
+    .brand-icon i:nth-child(3) { opacity: .47; }
+
+    h1 {
+      margin: 14px 0 26px;
+      font-size: clamp(2.65rem, 5.7vw, 4.7rem);
+      font-weight: 800;
+      letter-spacing: -.085em;
+      line-height: .98;
+    }
+
+    .modes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #eae7ef;
+    }
+
+    .modes button {
+      border: 1px solid transparent;
+      border-radius: 11px;
+      min-height: 46px;
+      padding: 6px 8px;
+      background: transparent;
+      font-weight: 700;
+      font-size: .92rem;
+      color: var(--muted);
+    }
+
+    .modes [aria-pressed="true"] {
+      background: var(--tile);
+      border-color: #e2dce9;
+      color: var(--ink);
+      box-shadow: 0 2px 3px #29203a10;
+    }
+
+    .scores {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0 0;
+    }
+
+    .score {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      align-items: center;
+      padding: 12px 4px 10px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--tile);
+    }
+
+    .score dt {
+      text-align: center;
+      color: var(--muted);
+      font-weight: 650;
+      font-size: .875rem;
+    }
+
+    .score dd {
+      margin: 0;
+      font-size: 1.52rem;
+      font-weight: 800;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score:first-child dd { color: var(--purple); }
+    .score:last-child dd { color: var(--orange); }
+
+    .offline-status {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: .875rem;
+      font-weight: 650;
+    }
+
+    .play {
+      display: grid;
+      gap: 12px;
+      padding: clamp(12px, 2.5vw, 24px);
+      border: 1px solid #cbc1e3;
+      border-radius: clamp(24px, 4vw, 36px);
+      background: #e7dff9;
+      box-shadow: 0 5px 0 #d3c7ec, 0 18px 32px #35235d13;
+    }
+
+    .turn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 48px;
+      margin: 0;
+      padding: 0 3px;
+      font-size: clamp(1.12rem, 3vw, 1.42rem);
+      font-weight: 800;
+      letter-spacing: -.025em;
+    }
+
+    .turn-symbol {
+      display: grid;
+      flex: 0 0 38px;
+      place-items: center;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--purple);
+      color: #fff;
+    }
+
+    .turn-symbol[data-mark="O"] { background: var(--orange); }
+    .turn-symbol[data-mark="draw"] { background: #514864; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(5px, 1.1vw, 10px);
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      display: grid;
+      place-items: center;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      min-width: 0;
+      padding: 0;
+      border: 1px solid #dcd1ee;
+      border-radius: clamp(11px, 2.4vw, 25px);
+      background: var(--tile);
+      box-shadow: 0 2px 0 #d4c8eb;
+    }
+
+    .cell[data-mark=""]::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #c9c1d6;
+    }
+
+    .cell[aria-disabled="true"] { cursor: default; }
+    .cell[data-mark="X"] { color: var(--purple); }
+    .cell[data-mark="O"] { color: var(--orange); }
+
+    .cell.winner {
+      border-color: var(--purple);
+      background: #dcd0ff;
+    }
+
+    .cell.winner[data-mark="O"] {
+      border-color: var(--orange);
+      background: #ffe0d3;
+    }
+
+    .mark {
+      position: relative;
+      display: block;
+      width: 50%;
+      aspect-ratio: 1;
+      pointer-events: none;
+    }
+
+    .turn-symbol .mark { width: 46%; }
+
+    .mark.x::before,
+    .mark.x::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 117%;
+      height: 19%;
+      left: -8.5%;
+      border-radius: 100px;
+      background: currentColor;
+      transform: rotate(45deg);
+    }
+
+    .mark.x::after { transform: rotate(-45deg); }
+
+    .mark.o {
+      border-radius: 50%;
+      background: radial-gradient(circle, transparent 43%, currentColor 45%, currentColor 69%, transparent 71%);
+    }
+
+    .mark.draw {
+      height: 3px;
+      border-radius: 3px;
+      background: currentColor;
+    }
+
+    #new-round {
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 14px;
+      border: 1px solid #312743;
+      border-radius: 14px;
+      background: #312743;
+      color: white;
+      font-weight: 750;
+    }
+
+    @media (hover: hover) {
+      .modes button:hover { color: var(--purple); }
+      .cell[aria-disabled="false"]:hover { background: #f0eaff; }
+      #new-round:hover { background: #493860; }
+    }
+
+    .cell[aria-disabled="false"]:active { transform: translateY(1px); }
+
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; width: min(100%, 460px); gap: 17px; }
+      h1 { font-size: clamp(2.7rem, 8.8vw, 4.4rem); margin: 8px 0 15px; }
+      .brand-icon { width: 30px; height: 30px; border-radius: 9px; }
+      .play { gap: 9px; }
+      .turn { min-height: 40px; }
+      .score { padding-block: 7px; }
+    }
+
+    @media (min-width: 620px) and (max-width: 760px) and (orientation: landscape) {
+      main { grid-template-columns: 1fr 1fr; width: min(100%, 660px); gap: 20px; }
+      h1 { font-size: clamp(2.65rem, 7vw, 3.3rem); }
+      .play { width: min(100%, 270px); justify-self: center; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .cell .mark { animation: appear 140ms ease-out both; }
+      @keyframes appear { from { transform: scale(.75); opacity: .45; } }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="controls">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span lang="zh-Hans">井字棋</span>
+      </div>
+      <h1>Tic-Tac-Toe</h1>
+
+      <div class="modes" role="group" aria-label="Game mode">
+        <button type="button" data-mode="solo" aria-pressed="true">Vs. computer</button>
+        <button type="button" data-mode="duo" aria-pressed="false">Two players</button>
+      </div>
+
+      <dl class="scores" aria-label="Scoreboard">
+        <div class="score"><dt id="x-label">You (X)</dt><dd id="x-score">0</dd></div>
+        <div class="score"><dt>Draws</dt><dd id="draw-score">0</dd></div>
+        <div class="score"><dt id="o-label">Computer (O)</dt><dd id="o-score">0</dd></div>
+      </dl>
+      <p class="offline-status" id="offline-status" role="status" hidden></p>
+    </header>
+
+    <section class="play" aria-label="Play Tic-Tac-Toe">
+      <p class="turn" role="status">
+        <span class="turn-symbol" id="turn-symbol" aria-hidden="true"></span>
+        <span id="turn-text">Your turn</span>
+      </p>
+      <div class="board" role="group" aria-label="Tic-Tac-Toe board">
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+        <button type="button" class="cell"></button>
+      </div>
+      <button type="button" id="new-round">New round</button>
+    </section>
+  </main>
+
+  <script>
+    const winningLines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+    const positions = [
+      "Top left", "Top center", "Top right",
+      "Middle left", "Center", "Middle right",
+      "Bottom left", "Bottom center", "Bottom right"
+    ];
+    const cells = [...document.querySelectorAll(".cell")];
+    const modeButtons = [...document.querySelectorAll("[data-mode]")];
+    const turnText = document.querySelector("#turn-text");
+    const turnSymbol = document.querySelector("#turn-symbol");
+    const xLabel = document.querySelector("#x-label");
+    const oLabel = document.querySelector("#o-label");
+    const scoreElements = {
+      X: document.querySelector("#x-score"),
+      draw: document.querySelector("#draw-score"),
+      O: document.querySelector("#o-score")
+    };
+    const saveKey = "tic-tac-toe-scores-v1";
+    const scores = { solo: { X: 0, O: 0, draw: 0 }, duo: { X: 0, O: 0, draw: 0 } };
+
+    let mode = "solo";
+    let board;
+    let turn;
+    let outcome;
+    let winningCells;
+    let computerTimer;
+
+    try {
+      const savedScores = JSON.parse(localStorage.getItem(saveKey));
+      for (const gameMode of Object.keys(scores)) {
+        for (const result of Object.keys(scores[gameMode])) {
+          const savedScore = savedScores?.[gameMode]?.[result];
+          if (Number.isSafeInteger(savedScore) && savedScore >= 0) {
+            scores[gameMode][result] = savedScore;
+          }
+        }
+      }
+    } catch {
+      // Storage can be unavailable. Scores still work for the current session.
+    }
+
+    function getWinningLine(squares, mark) {
+      return winningLines.find(line => line.every(index => squares[index] === mark));
+    }
+
+    function setMark(element, mark) {
+      if (element.dataset.mark === mark) return;
+      element.dataset.mark = mark;
+      element.replaceChildren();
+      if (mark) {
+        const symbol = document.createElement("span");
+        symbol.className = "mark " + mark.toLowerCase();
+        symbol.setAttribute("aria-hidden", "true");
+        element.append(symbol);
+      }
+    }
+
+    function render() {
+      const solo = mode === "solo";
+      modeButtons.forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+      });
+
+      xLabel.textContent = solo ? "You (X)" : "X wins";
+      oLabel.textContent = solo ? "Computer (O)" : "O wins";
+      for (const result of Object.keys(scoreElements)) {
+        scoreElements[result].textContent = scores[mode][result];
+      }
+
+      const status = outcome === "draw" ? "It’s a draw!"
+        : outcome && solo ? (outcome === "X" ? "You win!" : "Computer wins!")
+        : outcome ? outcome + " wins!"
+        : solo ? (turn === "X" ? "Your turn" : "Computer’s turn")
+        : turn + "’s turn";
+      if (turnText.textContent !== status) turnText.textContent = status;
+      setMark(turnSymbol, outcome || turn);
+
+      cells.forEach((cell, index) => {
+        const mark = board[index];
+        const unavailable = Boolean(mark || outcome || (solo && turn === "O"));
+        setMark(cell, mark);
+        cell.classList.toggle("winner", winningCells.includes(index));
+        cell.setAttribute("aria-label", positions[index] + ", " + (mark || "empty"));
+        cell.setAttribute("aria-disabled", String(unavailable));
+      });
+    }
+
+    function newRound() {
+      clearTimeout(computerTimer);
+      board = Array(9).fill("");
+      turn = "X";
+      outcome = "";
+      winningCells = [];
+      render();
+    }
+
+    function play(index) {
+      if (outcome || board[index]) return;
+      board[index] = turn;
+      winningCells = getWinningLine(board, turn) ?? [];
+      if (winningCells.length) {
+        outcome = turn;
+      } else if (board.every(Boolean)) {
+        outcome = "draw";
+      }
+
+      if (outcome) {
+        scores[mode][outcome] += 1;
+        try {
+          localStorage.setItem(saveKey, JSON.stringify(scores));
+        } catch {
+          // Keep the updated score in memory.
+        }
+      } else {
+        turn = turn === "X" ? "O" : "X";
+      }
+      render();
+
+      if (!outcome && mode === "solo" && turn === "O") {
+        computerTimer = setTimeout(() => play(computerMove()), 420);
+      }
+    }
+
+    function computerMove() {
+      const empty = board.flatMap((mark, index) => mark ? [] : [index]);
+      for (const mark of ["O", "X"]) {
+        const tacticalMove = empty.find(index => {
+          const trial = board.slice();
+          trial[index] = mark;
+          return getWinningLine(trial, mark);
+        });
+        if (tacticalMove !== undefined) return tacticalMove;
+      }
+      return empty[Math.floor(Math.random() * empty.length)];
+    }
+
+    cells.forEach((cell, index) => {
+      cell.addEventListener("click", () => {
+        if (cell.getAttribute("aria-disabled") === "false") play(index);
+      });
+    });
+
+    modeButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        if (button.dataset.mode === mode) return;
+        mode = button.dataset.mode;
+        newRound();
+      });
+    });
+
+    document.querySelector("#new-round").addEventListener("click", newRound);
+    newRound();
+
+    async function prepareOfflinePlay() {
+      if (!("serviceWorker" in navigator)) return;
+      const workers = navigator.serviceWorker;
+      const status = document.querySelector("#offline-status");
+      const showSetupError = () => {
+        status.textContent = "Offline setup failed. Reload while online to try again.";
+      };
+
+      status.hidden = false;
+      status.textContent = "Preparing offline play…";
+      try {
+        if (!workers.controller) {
+          const registration = await workers.register("./sw.js");
+          const installing = registration.installing;
+          if (!registration.active && installing) {
+            installing.addEventListener("statechange", () => {
+              if (installing.state === "redundant") showSetupError();
+            });
+          }
+        }
+        await workers.ready;
+        status.textContent = "Ready for offline play";
+      } catch {
+        showSetupError();
+      }
+    }
+
+    prepareOfflinePlay();
+  </script>
+</body>
+</html>
