@@ -123,6 +123,45 @@
       box-shadow: 0 2px 3px #29203a10;
     }
 
+    .sides:not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .sides span {
+      margin-inline-end: auto;
+      font-weight: 700;
+    }
+
+    .sides button {
+      min-width: 48px;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--tile);
+      font-weight: 800;
+    }
+
+    .sides button[aria-pressed="true"] {
+      border-color: currentColor;
+      background: #e7dff9;
+      color: var(--purple);
+    }
+
+    .sides button[data-side="O"][aria-pressed="true"] {
+      background: #ffe0d3;
+      color: var(--orange);
+    }
+
+    .duo-rule {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: .9375rem;
+      line-height: 1.4;
+    }
+
     .scores {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -234,6 +273,8 @@
     .cell[data-mark="X"] { color: var(--purple); }
     .cell[data-mark="O"] { color: var(--orange); }
 
+    .cell.removable { border: 2px dashed currentColor; }
+
     .cell.winner {
       border-color: var(--purple);
       background: #dcd0ff;
@@ -335,6 +376,15 @@
         <button type="button" data-mode="duo" aria-pressed="false">Two players</button>
       </div>
 
+      <div class="sides" id="side-choice" role="group" aria-labelledby="side-label">
+        <span id="side-label">Play as</span>
+        <button type="button" data-side="X" aria-label="Play as X" aria-pressed="true">X</button>
+        <button type="button" data-side="O" aria-label="Play as O" aria-pressed="false">O</button>
+      </div>
+      <p class="duo-rule" id="duo-rule" hidden>
+        Three pieces each. When you have three, tap one of yours, then tap an empty square.
+      </p>
+
       <dl class="scores" aria-label="Scoreboard">
         <div class="score"><dt id="x-label">You (X)</dt><dd id="x-score">0</dd></div>
         <div class="score"><dt>Draws</dt><dd id="draw-score">0</dd></div>
@@ -376,6 +426,9 @@
     ];
     const cells = [...document.querySelectorAll(".cell")];
     const modeButtons = [...document.querySelectorAll("[data-mode]")];
+    const sideButtons = [...document.querySelectorAll("[data-side]")];
+    const sideChoice = document.querySelector("#side-choice");
+    const duoRule = document.querySelector("#duo-rule");
     const turnText = document.querySelector("#turn-text");
     const turnSymbol = document.querySelector("#turn-symbol");
     const xLabel = document.querySelector("#x-label");
@@ -389,6 +442,7 @@
     const scores = { solo: { X: 0, O: 0, draw: 0 }, duo: { X: 0, O: 0, draw: 0 } };
 
     let mode = "solo";
+    let playerMark = "X";
     let board;
     let turn;
     let outcome;
@@ -413,6 +467,20 @@
       return winningLines.find(line => line.every(index => squares[index] === mark));
     }
 
+    function isComputerTurn() {
+      return mode === "solo" && turn !== playerMark;
+    }
+
+    function needsRemoval() {
+      return mode === "duo" && board.filter(mark => mark === turn).length === 3;
+    }
+
+    function scoreKeyFor(mark) {
+      if (mode === "duo" || mark === "draw") return mark;
+      // Existing solo scores store the player's wins under X and the computer's under O.
+      return mark === playerMark ? "X" : "O";
+    }
+
     function setMark(element, mark) {
       if (element.dataset.mark === mark) return;
       element.dataset.mark = mark;
@@ -427,32 +495,47 @@
 
     function render() {
       const solo = mode === "solo";
+      const mustRemove = !outcome && needsRemoval();
       modeButtons.forEach(button => {
         button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
       });
+      sideChoice.hidden = !solo;
+      duoRule.hidden = solo;
+      sideButtons.forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.side === playerMark));
+      });
 
-      xLabel.textContent = solo ? "You (X)" : "X wins";
-      oLabel.textContent = solo ? "Computer (O)" : "O wins";
+      xLabel.textContent = solo ? (playerMark === "X" ? "You (X)" : "Computer (X)") : "X wins";
+      oLabel.textContent = solo ? (playerMark === "O" ? "You (O)" : "Computer (O)") : "O wins";
       for (const result of Object.keys(scoreElements)) {
-        scoreElements[result].textContent = scores[mode][result];
+        scoreElements[result].textContent = scores[mode][scoreKeyFor(result)];
       }
 
       const status = outcome === "draw" ? "It’s a draw!"
-        : outcome && solo ? (outcome === "X" ? "You win!" : "Computer wins!")
+        : outcome && solo ? (outcome === playerMark ? "You win!" : "Computer wins!")
         : outcome ? outcome + " wins!"
-        : solo ? (turn === "X" ? "Your turn" : "Computer’s turn")
+        : solo ? (isComputerTurn() ? "Computer’s turn" : "Your turn")
+        : mustRemove ? turn + ": remove a piece"
         : turn + "’s turn";
       if (turnText.textContent !== status) turnText.textContent = status;
       setMark(turnSymbol, outcome || turn);
 
       cells.forEach((cell, index) => {
         const mark = board[index];
-        const unavailable = Boolean(mark || outcome || (solo && turn === "O"));
+        const removable = mustRemove && mark === turn;
+        const available = !outcome && !isComputerTurn() && (mustRemove ? removable : !mark);
         setMark(cell, mark);
         cell.classList.toggle("winner", winningCells.includes(index));
-        cell.setAttribute("aria-label", positions[index] + ", " + (mark || "empty"));
-        cell.setAttribute("aria-disabled", String(unavailable));
+        cell.classList.toggle("removable", removable);
+        cell.setAttribute("aria-label", positions[index] + ", " + (mark || "empty") + (removable ? ", remove" : ""));
+        cell.setAttribute("aria-disabled", String(!available));
       });
+    }
+
+    function scheduleComputerTurn() {
+      if (!outcome && isComputerTurn()) {
+        computerTimer = setTimeout(() => play(computerMove()), 420);
+      }
     }
 
     function newRound() {
@@ -462,10 +545,11 @@
       outcome = "";
       winningCells = [];
       render();
+      scheduleComputerTurn();
     }
 
     function play(index) {
-      if (outcome || board[index]) return;
+      if (outcome || board[index] || needsRemoval()) return;
       board[index] = turn;
       winningCells = getWinningLine(board, turn) ?? [];
       if (winningCells.length) {
@@ -475,7 +559,7 @@
       }
 
       if (outcome) {
-        scores[mode][outcome] += 1;
+        scores[mode][scoreKeyFor(outcome)] += 1;
         try {
           localStorage.setItem(saveKey, JSON.stringify(scores));
         } catch {
@@ -485,15 +569,12 @@
         turn = turn === "X" ? "O" : "X";
       }
       render();
-
-      if (!outcome && mode === "solo" && turn === "O") {
-        computerTimer = setTimeout(() => play(computerMove()), 420);
-      }
+      scheduleComputerTurn();
     }
 
     function computerMove() {
       const empty = board.flatMap((mark, index) => mark ? [] : [index]);
-      for (const mark of ["O", "X"]) {
+      for (const mark of [turn, playerMark]) {
         const tacticalMove = empty.find(index => {
           const trial = board.slice();
           trial[index] = mark;
@@ -506,7 +587,23 @@
 
     cells.forEach((cell, index) => {
       cell.addEventListener("click", () => {
-        if (cell.getAttribute("aria-disabled") === "false") play(index);
+        if (outcome || isComputerTurn()) return;
+        if (needsRemoval()) {
+          if (board[index] === turn) {
+            board[index] = "";
+            render();
+          }
+          return;
+        }
+        play(index);
+      });
+    });
+
+    sideButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        if (button.dataset.side === playerMark) return;
+        playerMark = button.dataset.side;
+        newRound();
       });
     });
 
